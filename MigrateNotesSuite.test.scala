@@ -1,11 +1,35 @@
-import weaver.SimpleIOSuite
+import munit.CatsEffectSuite
 import cats.effect.IO
 import cats.syntax.all.*
+import io.circe.parser.decode
 
-object MigrateNotesSuite extends SimpleIOSuite {
+class MigrateNotesSuite extends CatsEffectSuite {
   val migrateFileOps = new MigrateFileOps {}
 
-  test("parse Simplenote notes from JSON") {
+  test("Parse single Simplenote note from JSON") {
+    val json =
+      """
+        |{
+        |  "id": "123e4567-e89b-12d3-a456-426614174000",
+        |  "content": "Note 1 content",
+        |  "tags": ["tag1", "tag2"]
+        |}
+        |""".stripMargin
+
+    val actual = decode[SimplenoteNote](json)
+
+    val expected = Right(
+      SimplenoteNote(
+        id = java.util.UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
+        content = "Note 1 content",
+        tags = Some(List("tag1", "tag2"))
+      )
+    )
+
+    (IO.pure(actual), IO.pure(expected)).mapN(assertEquals(_, _))
+  }
+
+  test("Stream Simplenote notes from JSON") {
     val json =
       """
         |{
@@ -45,6 +69,6 @@ object MigrateNotesSuite extends SimpleIOSuite {
       )
     )
 
-    (actual, IO.pure(expected)).mapN(expect.same)
+    (actual, IO.pure(expected)).mapN(assertEquals(_, _))
   }
 }

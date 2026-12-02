@@ -7,5 +7,5 @@
 //> using dep "com.monovore::decline:2.6.2"
 //> using dep "com.monovore::decline-effect:2.6.2"
 //> using dep "io.circe::circe-core:0.14.17"
-//> using test.dep "org.typelevel::weaver-cats::0.13.1"
-//> using testFramework "weaver.framework.CatsEffect"
+//> using dep "io.circe::circe-parser:0.14.17"
+//> using test.dep "org.typelevel::munit-cats-effect::2.2.1"
