@@ -3,9 +3,10 @@ import cats.effect.ExitCode
 import cats.effect.IO
 import com.monovore.decline.Opts
 import cats.syntax.all._
+import cats.effect.std.Console
 
 // This works:
-// scala run . -- "--exported-notes-json=~/Downloads/simplenote.json" "--output-dir=~/Notes"
+// scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=~/Notes" "--dry-run"
 object MigrateSimplenoteApp
     extends CommandIOApp(
       name = "migrate-simplenote",
@@ -13,8 +14,17 @@ object MigrateSimplenoteApp
       version = "1.0.0"
     ) {
 
-  override def main: Opts[IO[ExitCode]] = MigrateNotesCommand.opts.map { cmd =>
-    IO.println(s">>> $cmd").as(ExitCode.Success)
+  override def main: Opts[IO[ExitCode]] = MigrateNotesCommand.opts.map {
+    case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
+      val service = MigrateNotesService()
+      val out = Console[IO]
+
+      val res = if dryRun then //
+        service.preview(exportedNotesJson, outputDir).flatMap(out.println).as(ExitCode.Success)
+      else //
+        service.migrateNotes(exportedNotesJson, outputDir).as(ExitCode.Success)
+
+      res.handleErrorWith(e => out.errorln(e.getMessage).as(ExitCode.Error))
   }
 }
 

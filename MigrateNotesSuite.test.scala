@@ -12,13 +12,15 @@ class MigrateNotesSuite extends CatsEffectSuite {
     val expected = SimplenoteExport(
       activeNotes = List(
         SimplenoteNote(
-          id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
+          id = "123e4567-e89b-12d3-a456-426614174000",
           content = "# Note 1 content \n\n blah blah blah",
+          markdown = Some(true),
           tags = Some(List("tag1", "tag2"))
         ),
         SimplenoteNote(
-          id = UUID.fromString("123e4567-e89b-12d3-a456-426614174001"),
+          id = "123e4567-e89b-12d3-a456-426614174001",
           content = "# Note 2 content \n\n blah blah blah",
+          markdown = Some(true),
           tags = None
         )
       )
@@ -31,14 +33,16 @@ class MigrateNotesSuite extends CatsEffectSuite {
 
   test("Generate correct directory name for notes with tags") {
     val noteWithSingleTag = SimplenoteNote(
-      id = UUID.randomUUID(),
+      id = s"UUID.randomUUID()",
       content = "# Note 1 content \n\n blah blah blah",
+      markdown = Some(true),
       tags = Some(List("tag1"))
     )
 
     val noteWithManyTags = SimplenoteNote(
-      id = UUID.randomUUID(),
+      id = s"UUID.randomUUID()",
       content = "# Note 1 content \n\n blah blah blah",
+      markdown = Some(true),
       tags = Some(List("tag1", "tag2", "tag3"))
     )
 
@@ -52,14 +56,16 @@ class MigrateNotesSuite extends CatsEffectSuite {
 
   test("Generate correct directory name for notes without tags") {
     val noteWithoutTags1 = SimplenoteNote(
-      id = UUID.randomUUID(),
+      id = s"UUID.randomUUID()",
       content = "# Note 2 content \n\n blah blah blah",
+      markdown = Some(true),
       tags = None
     )
 
     val noteWithoutTags2 = SimplenoteNote(
-      id = UUID.randomUUID(),
+      id = s"UUID.randomUUID()",
       content = "# Note 3 content \n\n blah blah blah",
+      markdown = Some(true),
       tags = Some(Nil)
     )
 
@@ -73,8 +79,9 @@ class MigrateNotesSuite extends CatsEffectSuite {
 
   test("Generate correct file name for notes") {
     val note = SimplenoteNote(
-      id = UUID.randomUUID(),
+      id = s"UUID.randomUUID()",
       content = "# Note 1 content \n\n blah blah blah",
+      markdown = Some(true),
       tags = Some(List("tag1"))
     )
 
@@ -89,13 +96,15 @@ class MigrateNotesSuite extends CatsEffectSuite {
 
     val notes = List(
       SimplenoteNote(
-        id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
+        id = "123e4567-e89b-12d3-a456-426614174000",
         content = "# Note 1 content \n\n blah blah blah",
+        markdown = Some(true),
         tags = Some(List("tag1", "tag2"))
       ),
       SimplenoteNote(
-        id = UUID.fromString("123e4567-e89b-12d3-a456-426614174001"),
+        id = "123e4567-e89b-12d3-a456-426614174001",
         content = "# Note 2 content \n\n blah blah blah",
+        markdown = Some(true),
         tags = None
       )
     )

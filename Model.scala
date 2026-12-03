@@ -1,14 +1,21 @@
 import io.circe.Decoder
 
 import java.util.UUID
+import cats.Show
+import cats.syntax.all.*
 
 case class SimplenoteExport(
     activeNotes: List[SimplenoteNote]
-) derives Decoder
+) derives Decoder {
+
+  def onlyMarkdownNotes: SimplenoteExport =
+    SimplenoteExport(activeNotes.filter(_.markdown.getOrElse(false)))
+}
 
 case class SimplenoteNote(
-    id: UUID,
+    id: String,
     content: String,
+    markdown: Option[Boolean],
     tags: Option[List[String]]
 ) derives Decoder {
 
@@ -17,26 +24,36 @@ case class SimplenoteNote(
     case Some(tagsList)   => tagsList.head
 
   def fileName: String =
-    content.slice(1, content.indexOf("\n")).trim
+    s"${content.slice(1, content.indexOf("\n")).trim}.md"
 }
 
 ///
 
 case class NotesRootDir(path: String, dirs: List[NotesDir])
 object NotesRootDir {
-  def make(path: String, notes: List[SimplenoteNote]): NotesRootDir = {
+  given (using Show[NotesDir]): Show[NotesRootDir] = Show.show { root =>
+    "🗂️" + root.path + root.dirs.mkString_("\n\t", "\n\t", "")
+  }
+
+  def make(path: String, notes: List[SimplenoteNote]): NotesRootDir =
     val dirs = notes
       .groupMap(_.dirName)(NoteFile.fromNote)
       .map { case (dirName, files) => NotesDir(dirName, files) }
       .toList
 
     NotesRootDir(path, dirs)
-  }
 }
 
 case class NotesDir(name: String, files: List[NoteFile])
+object NotesDir:
+  given (using Show[NoteFile]): Show[NotesDir] = Show.show { dir =>
+    "📁" + dir.name + dir.files.mkString_("\n\t\t", "\n\t\t", "")
+  }
 
 case class NoteFile(dir: String, name: String, content: String)
-object NoteFile:
+object NoteFile {
+  given Show[NoteFile] = Show.show(f => "📄" + f.name)
+
   def fromNote(note: SimplenoteNote): NoteFile =
     NoteFile(note.dirName, note.fileName, note.content)
+}
