@@ -1,0 +1,25 @@
+{
+  "activeNotes": [
+    {
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "content": "# Note 1 content \n\n blah blah blah",
+      "tags": [
+        "tag1",
+        "tag2"
+      ]
+    },
+    {
+      "id": "123e4567-e89b-12d3-a456-426614174001",
+      "content": "# Note 2 content \n\n blah blah blah"
+    }
+  ],
+  "trashedNotes": [
+    {
+      "id": "123e4567-e89b-12d3-a456-426614174002",
+      "content": "# Trashed note content \n\n blah blah blah",
+      "tags": [
+        "tag3"
+      ]
+    }
+  ]
+}

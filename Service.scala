@@ -1,12 +1,8 @@
 import cats.effect.IO
-import fs2.io.file.Files
-import fs2.io.file.Path
-import fs2.text
-import fs2.data.json.jsonpath.literals.*
-import fs2.data.json.literals.*
-import fs2.data.json.jsonpath.filter
-import fs2.data.json
-import fs2.data.json.circe.*
+import cats.effect.kernel.Resource
+import scala.io.Source
+import io.circe.parser.decode
+import io.circe.Error
 
 trait MigrateNotesService:
   def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
@@ -25,13 +21,9 @@ private class LiveMigrateNotesService extends MigrateNotesService with MigrateFi
 
 ///
 
-trait MigrateFileOps {
-  final def readNotesFile(exportedNotesJson: String): fs2.Stream[IO, String] =
-    Files[IO]
-      .readAll(Path(exportedNotesJson))
-      .through(text.utf8.decode)
-
-  final def parseNotes(notes: fs2.Stream[IO, String]): fs2.Stream[IO, SimplenoteNote] =
-    val jpath = jsonpath"$$.activeNotes[*]"
-    notes.through(json.tokens[IO, String]).through(filter.deserialize[SimplenoteNote](jpath))
-}
+trait MigrateFileOps:
+  final def readNotesFile(exportedNotesJson: String): Resource[IO, Either[Error, SimplenoteExport]] =
+    Resource
+      .fromAutoCloseable(IO.blocking(Source.fromFile(exportedNotesJson)))
+      .map(_.getLines().mkString)
+      .map(decode)
