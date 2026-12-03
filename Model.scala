@@ -31,28 +31,34 @@ case class SimplenoteNote(
 
 case class NotesRootDir(path: String, dirs: List[NotesDir])
 object NotesRootDir {
+  private val spaces = " " * 2
+
   given (using Show[NotesDir]): Show[NotesRootDir] = Show.show { root =>
-    "🗂️" + root.path + root.dirs.mkString_("\n\t", "\n\t", "")
+    "🗂️ " + root.path + root.dirs.mkString_(s"\n${spaces}", s"\n${spaces}", "")
   }
 
-  def make(path: String, notes: List[SimplenoteNote]): NotesRootDir =
+  def make(path: String, notes: List[SimplenoteNote]): NotesRootDir = {
     val dirs = notes
       .groupMap(_.dirName)(NoteFile.fromNote)
       .map { case (dirName, files) => NotesDir(dirName, files) }
       .toList
 
     NotesRootDir(path, dirs)
+  }
 }
 
 case class NotesDir(name: String, files: List[NoteFile])
-object NotesDir:
+object NotesDir {
+  private val spaces = " " * 4
+
   given (using Show[NoteFile]): Show[NotesDir] = Show.show { dir =>
-    "📁" + dir.name + dir.files.mkString_("\n\t\t", "\n\t\t", "")
+    "📁 " + dir.name + dir.files.mkString_(s"\n${spaces}", s"\n${spaces}", "")
   }
+}
 
 case class NoteFile(dir: String, name: String, content: String)
 object NoteFile {
-  given Show[NoteFile] = Show.show(f => "📄" + f.name)
+  given Show[NoteFile] = Show.show(f => "📄 " + f.name)
 
   def fromNote(note: SimplenoteNote): NoteFile =
     NoteFile(note.dirName, note.fileName, note.content)
