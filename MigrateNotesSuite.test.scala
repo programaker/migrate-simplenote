@@ -116,8 +116,7 @@ class MigrateNotesSuite extends CatsEffectSuite:
           name = "tag1",
           files = List(
             NoteFile(
-              dir = "tag1",
-              name = "Note 1 content",
+              name = "Note 1 content.md",
               content = "# Note 1 content \n\n blah blah blah"
             )
           )
@@ -126,8 +125,7 @@ class MigrateNotesSuite extends CatsEffectSuite:
           name = "_untagged",
           files = List(
             NoteFile(
-              dir = "_untagged",
-              name = "Note 2 content",
+              name = "Note 2 content.md",
               content = "# Note 2 content \n\n blah blah blah"
             )
           )

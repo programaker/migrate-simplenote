@@ -3,6 +3,7 @@ import io.circe.Decoder
 import java.util.UUID
 import cats.Show
 import cats.syntax.all.*
+import monocle.syntax.all.*
 
 case class SimplenoteExport(
   activeNotes: List[SimplenoteNote]
@@ -26,6 +27,7 @@ case class SimplenoteNote(
 ///
 
 case class NotesRootDir(path: String, dirs: List[NotesDir])
+
 object NotesRootDir:
   private val spaces = " " * 2
 
@@ -35,13 +37,18 @@ object NotesRootDir:
 
   def make(path: String, notes: List[SimplenoteNote]): NotesRootDir =
     val dirs = notes
-      .groupMap(_.dirName)(NoteFile.fromNote)
+      .groupMap(_.dirName)(NoteFile.make)
       .map { case (dirName, files) => NotesDir(dirName, files) }
       .toList
 
     NotesRootDir(path, dirs)
 
-case class NotesDir(name: String, files: List[NoteFile])
+///
+
+case class NotesDir(name: String, files: List[NoteFile]):
+  def path(rootDir: NotesRootDir): String =
+    s"${rootDir.path}/$name"
+
 object NotesDir:
   private val spaces = " " * 4
 
@@ -49,9 +56,14 @@ object NotesDir:
     "📂" + dir.name + dir.files.mkString_(s"\n$spaces", s"\n$spaces", "")
   }
 
-case class NoteFile(dir: String, name: String, content: String)
+///
+
+case class NoteFile(name: String, content: String):
+  def path(rootDir: NotesRootDir, dir: NotesDir): String =
+    s"${dir.path(rootDir)}/$name"
+
 object NoteFile:
   given Show[NoteFile] = Show.show(f => "📄" + f.name)
 
-  def fromNote(note: SimplenoteNote): NoteFile =
-    NoteFile(note.dirName, note.fileName, note.content)
+  def make(note: SimplenoteNote): NoteFile =
+    NoteFile(name = note.fileName, content = note.content)
