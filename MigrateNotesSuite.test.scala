@@ -3,7 +3,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import java.util.UUID
 
-class MigrateNotesSuite extends CatsEffectSuite {
+class MigrateNotesSuite extends CatsEffectSuite:
   val migrateFileOps = new MigrateFileOps {}
 
   test("Read Simplenote notes from exported JSON file") {
@@ -85,7 +85,7 @@ class MigrateNotesSuite extends CatsEffectSuite {
       tags = Some(List("tag1"))
     )
 
-    val expectedFileName = "Note 1 content"
+    val expectedFileName = "Note 1 content.md"
     val actualFileName = note.fileName
 
     assertEquals(actualFileName, expectedFileName)
@@ -138,4 +138,17 @@ class MigrateNotesSuite extends CatsEffectSuite {
     val actualRootDir = NotesRootDir.make(rootDir, notes)
     assertEquals(actualRootDir, expectedRootDir)
   }
-}
+
+  test("Sanitize file names") {
+    val note = SimplenoteNote(
+      id = s"UUID.randomUUID()",
+      content = "# Note 1 content with /, and :, and \\ \n\n blah blah blah",
+      markdown = Some(true),
+      tags = Some(List("tag1"))
+    )
+
+    val expectedFileName = "Note 1 content with -, and -, and -.md"
+    val actualFileName = note.fileName
+
+    assertEquals(actualFileName, expectedFileName)
+  }

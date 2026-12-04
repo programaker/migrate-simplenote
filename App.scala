@@ -2,20 +2,19 @@ import com.monovore.decline.effect.CommandIOApp
 import cats.effect.ExitCode
 import cats.effect.IO
 import com.monovore.decline.Opts
-import cats.syntax.all._
+import cats.syntax.all.*
 import cats.effect.std.Console
 
 // This works:
-// scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=~/Notes" "--dry-run"
+// scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=$HOME/Desktop/Notes" "--dry-run"
 object MigrateSimplenoteApp
     extends CommandIOApp(
       name = "migrate-simplenote",
       header = "Migrate Simplenote notes to local MD files from their JSON export",
       version = "1.0.0"
-    ) {
-
-  override def main: Opts[IO[ExitCode]] = MigrateNotesCommand.opts.map {
-    case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
+    ):
+  override def main: Opts[IO[ExitCode]] =
+    MigrateNotesCommand.opts.map { case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
       val service = MigrateNotesService()
       val out = Console[IO]
 
@@ -25,17 +24,15 @@ object MigrateSimplenoteApp
         service.migrateNotes(exportedNotesJson, outputDir).as(ExitCode.Success)
 
       res.handleErrorWith(e => out.errorln(e.getMessage).as(ExitCode.Error))
-  }
-}
+    }
 
 ///
 
 case class MigrateNotesCommand(
-    exportedNotesJson: String,
-    outputDir: String,
-    dryRun: Boolean
+  exportedNotesJson: String,
+  outputDir: String,
+  dryRun: Boolean
 )
-
 object MigrateNotesCommand:
   val opts: Opts[MigrateNotesCommand] =
     (

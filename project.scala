@@ -9,3 +9,6 @@
 //> using dep "io.circe::circe-core:0.14.17"
 //> using dep "io.circe::circe-parser:0.14.17"
 //> using test.dep "org.typelevel::munit-cats-effect::2.2.1"
+
+// To silence the annoying "WARNING: A terminally deprecated method in sun.misc.Unsafe has been called"
+//> using javaOpt --sun-misc-unsafe-memory-access=allow

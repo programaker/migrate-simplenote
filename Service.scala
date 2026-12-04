@@ -12,16 +12,18 @@ trait MigrateNotesService:
 object MigrateNotesService:
   def apply(): MigrateNotesService = LiveMigrateNotesService()
 
-private class LiveMigrateNotesService extends MigrateNotesService with MigrateFileOps {
+///
+
+private class LiveMigrateNotesService extends MigrateNotesService with MigrateFileOps:
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
     IO.unit
 
   override def preview(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
-    readNotesFile(exportedNotesJson).nested
+    readNotesFile(exportedNotesJson)
+      .nested
       .map(exp => NotesRootDir.make(outputDir, exp.activeNotes))
       .value
       .use(IO.fromEither)
-}
 
 ///
 
