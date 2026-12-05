@@ -9,8 +9,8 @@ import cats.Show
 import cats.effect.std.Console
 
 trait MigrateNotesService:
-  def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Summary]
-  def preview(exportedNotesJson: String, outputDir: String): IO[NotesRootDir]
+  def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
+  def preview(exportedNotesJson: String, outputDir: String): IO[Unit]
 
 object MigrateNotesService:
   def apply(): MigrateNotesService = LiveMigrateNotesService()
@@ -18,12 +18,16 @@ object MigrateNotesService:
 ///
 
 private class LiveMigrateNotesService extends MigrateNotesService with MigrateFileOps:
-  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Summary] =
-    preview(exportedNotesJson, outputDir)
+  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
+    loadNotesDir(exportedNotesJson, outputDir)
       .flatTap(rootDir => clearDir(rootDir.path) *> createDir(rootDir.path))
       .flatMap(rootDir => rootDir.dirs.parFoldMapA(saveFilesInDir(rootDir, _)))
+      .flatMap(sum => Console[IO].println(show"🎉 \n$sum"))
 
-  override def preview(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
+  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
+    loadNotesDir(exportedNotesJson, outputDir).flatMap(Console[IO].println)
+
+  private def loadNotesDir(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
     readNotesFile(exportedNotesJson)
       .nested
       .map(exp => NotesRootDir.make(outputDir, exp.activeNotes))

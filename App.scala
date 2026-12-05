@@ -16,17 +16,17 @@ object MigrateSimplenoteApp
   override def main: Opts[IO[ExitCode]] =
     MigrateNotesCommand.opts.map { case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
       val service = MigrateNotesService()
-      val out = Console[IO]
 
       val res = if dryRun then //
-        service.preview(exportedNotesJson, outputDir).flatMap(out.println).as(ExitCode.Success)
+        service
+          .preview(exportedNotesJson, outputDir)
+          .as(ExitCode.Success)
       else //
         service
           .migrateNotes(exportedNotesJson, outputDir)
-          .flatTap(sum => out.println(show"🎉 \n$sum"))
           .as(ExitCode.Success)
 
-      res.handleErrorWith(e => out.errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
+      res.handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
 
 ///
