@@ -150,3 +150,28 @@ class MigrateNotesSuite extends CatsEffectSuite:
 
     assertEquals(actualFileName, expectedFileName)
   }
+
+  test("Streaming the notes") {
+    import fs2.io.file.Files
+    import fs2.io.file.Path
+    import fs2.text
+    import fs2.data.json.jsonpath.literals.*
+    import fs2.data.json.literals.*
+    import fs2.data.json.jsonpath.filter
+    import fs2.data.json
+    import fs2.data.json.circe.*
+
+    val jpath = jsonpath"$$.activeNotes[*]"
+
+    val actual = Files[IO]
+      .readAll(Path("/Users/marcelo.gomes/Downloads/simplenote.json"))
+      .through(text.utf8.decode)
+      .through(json.tokens[IO, String])
+      .evalTap(IO.println)
+      .through(filter.deserialize[SimplenoteNote](jpath))
+      .evalTap(IO.println)
+      .compile
+      .toList
+
+    actual.assert(_.nonEmpty)
+  }

@@ -13,11 +13,11 @@ trait MigrateNotesService:
   def preview(exportedNotesJson: String, outputDir: String): IO[Unit]
 
 object MigrateNotesService:
-  def apply(): MigrateNotesService = LiveMigrateNotesService()
+  def apply(): MigrateNotesService = SimpleMigrateNotesService()
 
 ///
 
-private class LiveMigrateNotesService extends MigrateNotesService with MigrateFileOps:
+private class SimpleMigrateNotesService extends MigrateNotesService with MigrateFileOps:
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
     loadNotesDir(exportedNotesJson, outputDir)
       .flatTap(rootDir => clearDir(rootDir.path) *> createDir(rootDir.path))
@@ -63,6 +63,32 @@ trait MigrateFileOps:
     createDir(dir.path(rootDir)) *> dir.files.parFoldMapA { file =>
       createFile(file.path(rootDir, dir), file.content)
     }
+
+///
+
+private class StreamMigrateNotesService extends MigrateNotesService:
+  import fs2.io.file.Files
+  import fs2.io.file.Path
+  import fs2.text
+  import fs2.data.json.jsonpath.literals.*
+  import fs2.data.json.literals.*
+  import fs2.data.json.jsonpath.filter
+  import fs2.data.json
+  import fs2.data.json.circe.*
+
+  val jpath = jsonpath"$$.activeNotes[*]"
+
+  override def preview(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
+    Files[IO]
+      .readAll(Path(exportedNotesJson))
+      .through(text.utf8.decode)
+      .through(json.tokens[IO, String])
+      .through(filter.deserialize[SimplenoteNote](jpath))
+      .filter(_.markdown.getOrElse(false))
+    ???
+
+  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Summary] =
+    ???
 
 ///
 
