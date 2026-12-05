@@ -21,9 +21,12 @@ object MigrateSimplenoteApp
       val res = if dryRun then //
         service.preview(exportedNotesJson, outputDir).flatMap(out.println).as(ExitCode.Success)
       else //
-        service.migrateNotes(exportedNotesJson, outputDir).as(ExitCode.Success)
+        service
+          .migrateNotes(exportedNotesJson, outputDir)
+          .flatTap(sum => out.println(show"🎉 \n$sum"))
+          .as(ExitCode.Success)
 
-      res.handleErrorWith(e => out.errorln(e.getMessage).as(ExitCode.Error))
+      res.handleErrorWith(e => out.errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
 
 ///
