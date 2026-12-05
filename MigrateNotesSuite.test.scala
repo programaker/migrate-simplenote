@@ -5,6 +5,7 @@ import java.util.UUID
 
 class MigrateNotesSuite extends CatsEffectSuite:
   val migrateFileOps = new MigrateFileOps {}
+  val migrateFileStreamOps = new MigrateFileStreamOps {}
 
   test("Read Simplenote notes from exported JSON file") {
     val actual = migrateFileOps.readNotesFile("notes.test.json")
@@ -151,10 +152,33 @@ class MigrateNotesSuite extends CatsEffectSuite:
     assertEquals(actualFileName, expectedFileName)
   }
 
-  test("Streaming the notes") {
+  test("Stream Simplenote notes from exported JSON file") {
+    val actual = migrateFileStreamOps
+      .streamNotesFile("./notes.test.json")
+      .compile
+      .toList
+
+    val expected = List(
+      SimplenoteNote(
+        id = "123e4567-e89b-12d3-a456-426614174000",
+        content = "# Note 1 content \n\n blah blah blah",
+        markdown = Some(true),
+        tags = Some(List("tag1", "tag2"))
+      ),
+      SimplenoteNote(
+        id = "123e4567-e89b-12d3-a456-426614174001",
+        content = "# Note 2 content \n\n blah blah blah",
+        markdown = Some(true),
+        tags = None
+      )
+    )
+
+    actual.assertEquals(expected)
+  }
+
+  test("frunfles") {
     import fs2.io.file.Files
     import fs2.io.file.Path
-    import fs2.text
     import fs2.data.json.jsonpath.literals.*
     import fs2.data.json.literals.*
     import fs2.data.json.jsonpath.filter
@@ -164,14 +188,13 @@ class MigrateNotesSuite extends CatsEffectSuite:
     val jpath = jsonpath"$$.activeNotes[*]"
 
     val actual = Files[IO]
-      .readAll(Path("/Users/marcelo.gomes/Downloads/simplenote.json"))
-      .through(text.utf8.decode)
-      .through(json.tokens[IO, String])
-      .evalTap(IO.println)
+      .readUtf8(Path("./notes.test.json"))
+      // .readUtf8(Path("/Users/marcelo.gomes/Downloads/simplenote.json"))
+      .through(json.tokens)
       .through(filter.deserialize[SimplenoteNote](jpath))
-      .evalTap(IO.println)
+      .evalTap(note => IO.println((note.id, note.markdown, note.tags, note.fileName)))
       .compile
-      .toList
+      .drain
 
-    actual.assert(_.nonEmpty)
+    assertIO(actual, ())
   }

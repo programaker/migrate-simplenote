@@ -34,8 +34,6 @@ private class SimpleMigrateNotesService extends MigrateNotesService with Migrate
       .value
       .use(IO.fromEither)
 
-///
-
 trait MigrateFileOps:
   private val out = Console[IO]
 
@@ -66,7 +64,7 @@ trait MigrateFileOps:
 
 ///
 
-private class StreamMigrateNotesService extends MigrateNotesService:
+private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps:
   import fs2.io.file.Files
   import fs2.io.file.Path
   import fs2.text
@@ -78,17 +76,30 @@ private class StreamMigrateNotesService extends MigrateNotesService:
 
   val jpath = jsonpath"$$.activeNotes[*]"
 
-  override def preview(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
-    Files[IO]
-      .readAll(Path(exportedNotesJson))
-      .through(text.utf8.decode)
-      .through(json.tokens[IO, String])
-      .through(filter.deserialize[SimplenoteNote](jpath))
-      .filter(_.markdown.getOrElse(false))
+  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
+    streamNotesFile(exportedNotesJson)
     ???
 
-  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Summary] =
+  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
     ???
+
+trait MigrateFileStreamOps:
+  import fs2.io.file.Files
+  import fs2.io.file.Path
+  import fs2.data.json.jsonpath.literals.*
+  import fs2.data.json.literals.*
+  import fs2.data.json.jsonpath.filter
+  import fs2.data.json
+  import fs2.data.json.circe.*
+
+  private val jpath = jsonpath"$$.activeNotes[*]"
+
+  final def streamNotesFile(exportedNotesJson: String): fs2.Stream[IO, SimplenoteNote] =
+    Files[IO]
+      .readUtf8(Path(exportedNotesJson))
+      .through(json.tokens)
+      .through(filter.deserialize[SimplenoteNote](jpath))
+      .filter(_.markdown.getOrElse(false))
 
 ///
 
