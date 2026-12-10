@@ -6,7 +6,7 @@ import cats.syntax.all.*
 import cats.effect.std.Console
 
 // This works:
-// scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=$HOME/Desktop/Notes" "--dry-run"
+// scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=$HOME/Downloads/Notes" "--dry-run"
 object MigrateSimplenoteApp
     extends CommandIOApp(
       name = "migrate-simplenote",

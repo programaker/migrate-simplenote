@@ -66,6 +66,7 @@ trait MigrateFileOps:
 ///
 
 private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps:
+  import fs2.Stream
   import fs2.io.file.Files
   import fs2.io.file.Path
   import fs2.text
@@ -80,27 +81,25 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
   override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
     val indent = " " * 2
     val showOutputDir = out.println(s"🗂️ $outputDir")
-
-    val showFiles = streamNoteFiles(exportedNotesJson, outputDir)
-      .parEvalMapUnorderedUnbounded(f => out.println(show"$indent$f"))
-      .compile
-      .count
-
-    showOutputDir *> showFiles.flatMap(count => out.println(s"🎉 Would have migrated $count notes."))
+    val showFile = (file: NoteFile2) => out.println(show"$indent$file").as(Summary.success)
+    val showFiles = processNotes(exportedNotesJson, outputDir)(showFile)
+    showOutputDir *> showFiles
 
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
     val clearOutputDir = clearDir(outputDir)
     val createOutputDir = createDir(outputDir)
+    val writeNotes = processNotes(exportedNotesJson, outputDir)(saveFile)
+    clearOutputDir *> createOutputDir *> writeNotes
 
-    val writeNotes = streamNoteFiles(exportedNotesJson, outputDir)
-      .map(saveFile)
-      .parJoinUnbounded
+  private def processNotes(exportedNotesJson: String, outputDir: String)(
+    f: NoteFile2 => IO[Summary]
+  ): IO[Unit] =
+    streamNoteFiles(exportedNotesJson, outputDir)
+      .parEvalMapUnorderedUnbounded(f)
       .foldMonoid
-      .evalMap(sum => out.println(show"🎉 $sum"))
+      .evalMap(out.println)
       .compile
       .drain
-
-    clearOutputDir *> createOutputDir *> writeNotes
 
 trait MigrateFileStreamOps:
   import fs2.Stream
@@ -128,26 +127,29 @@ trait MigrateFileStreamOps:
     stream
       .through(json.tokens)
       //
-      // `maxNest = 0` is a workaround to fix the error:
+      // `maxNest = 0` is a workaround to fix the error while reading the test json:
       // `DecodingFailure at : Got value '"tag2"' with wrong type, expecting object`.
       // But it shouldn't be necessary.
       .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
 
   final def clearDir(path: String) =
     val dir = Path(path)
-    files.exists(dir).ifM(files.deleteRecursively(dir), IO.unit) *> out.println(s"✅ Cleared dir: $path")
+    files.exists(dir).ifM(files.deleteRecursively(dir), IO.unit) *> out.println(s"➖ Cleared dir: $path")
 
   final def createDir(path: String): IO[Unit] =
     val dir = Path(path)
-    files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"✅ Created dir: $path"))
+    files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"➕ Created dir: $path"))
 
-  final def saveFile(file: NoteFile2): Stream[IO, Summary] =
-    Stream.eval(createDir(file.dirPath)) *>
-      Stream
-        .emit(file.content)
-        .through(files.writeUtf8(Path(file.path)))
-        .attempt
-        .map(Result.make(file.path, _).summarize)
+  final def saveFile(file: NoteFile2): IO[Summary] =
+    val createFileDir = createDir(file.dirPath)
+
+    val writeFileContent = Stream
+      .emit(file.content)
+      .through(files.writeUtf8(Path(file.path)))
+      .compile
+      .drain
+
+    (createFileDir *> writeFileContent).attempt.map(Result.make(file.path, _).summarize)
 
 ///
 
@@ -156,8 +158,8 @@ enum Result:
   case Fail(path: String, error: Throwable)
 
   def summarize: Summary = this match
-    case Result.Done              => Summary(total = 1, successes = 1, errors = Nil)
-    case fail @ Result.Fail(_, _) => Summary(total = 1, successes = 0, errors = List(fail))
+    case Result.Done              => Summary.success
+    case fail @ Result.Fail(_, _) => Summary.error(fail)
 
 object Result:
   def make[A](path: String, either: Either[Throwable, A]): Result =
@@ -177,6 +179,8 @@ case class Summary(total: Int, successes: Int, errors: List[Result.Fail]):
 
 object Summary:
   val empty: Summary = Summary(total = 0, successes = 0, errors = Nil)
+  val success: Summary = Summary(total = 1, successes = 1, errors = Nil)
+  def error(fail: Result.Fail): Summary = Summary(total = 1, successes = 0, errors = List(fail))
 
   given Monoid[Summary] = Monoid.instance(
     empty,
@@ -192,7 +196,7 @@ object Summary:
 
     s"""Summary:
        | ✔️ Notes processed: ${sum.total} 
-       | ✅ Successes: ${sum.successes} 
-       | ❌ Failures: ${err.count}${err.msg}
+       | 😃 Successes: ${sum.successes} 
+       | 😢 Failures: ${err.count}${err.msg}
     """.stripMargin
   }
