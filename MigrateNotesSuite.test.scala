@@ -191,7 +191,7 @@ class MigrateNotesSuite extends CatsEffectSuite:
       .readUtf8(Path("./notes.test.json"))
       // .readUtf8(Path("/Users/marcelo.gomes/Downloads/simplenote.json"))
       .through(json.tokens)
-      .through(filter.deserialize[SimplenoteNote](jpath))
+      .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
       .evalTap(note => IO.println((note.id, note.markdown, note.tags, note.fileName)))
       .compile
       .drain
