@@ -4,11 +4,8 @@
 
 //> using dep co.fs2::fs2-core:3.16.0
 //> using dep co.fs2::fs2-io:3.16.0
-//> using dep com.lihaoyi::os-lib:0.11.10
 //> using dep com.monovore::decline-effect:2.6.2
 //> using dep com.monovore::decline:2.6.2
-//> using dep dev.optics::monocle-core:3.3.0
-//> using dep dev.optics::monocle-macro:3.3.0
 //> using dep io.circe::circe-core:0.14.17
 //> using dep io.circe::circe-parser:0.14.17
 //> using dep org.gnieh::fs2-data-json-circe:1.15.0
@@ -17,4 +14,3 @@
 
 // Test
 //> using test.dep org.typelevel::munit-cats-effect::2.2.1
-

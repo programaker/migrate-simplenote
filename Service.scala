@@ -8,6 +8,14 @@ import algebra.Monoid
 import cats.Show
 import cats.effect.std.Console
 import fs2.io.file.Flags
+import fs2.Stream
+import fs2.io.file.Files
+import fs2.io.file.Path
+import fs2.data.json.jsonpath.literals.*
+import fs2.data.json.literals.*
+import fs2.data.json.jsonpath.filter
+import fs2.data.json
+import fs2.data.json.circe.*
 
 trait MigrateNotesService:
   def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
@@ -18,70 +26,13 @@ object MigrateNotesService:
 
 ///
 
-private class SimpleMigrateNotesService extends MigrateNotesService with MigrateFileOps:
-  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
-    loadNotesDir(exportedNotesJson, outputDir)
-      .flatTap(rootDir => clearDir(rootDir.path) *> createDir(rootDir.path))
-      .flatMap(rootDir => rootDir.dirs.parFoldMapA(saveFilesInDir(rootDir, _)))
-      .flatMap(sum => Console[IO].println(show"🎉 \n$sum"))
-
-  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
-    loadNotesDir(exportedNotesJson, outputDir).flatMap(Console[IO].println)
-
-  private def loadNotesDir(exportedNotesJson: String, outputDir: String): IO[NotesRootDir] =
-    readNotesFile(exportedNotesJson)
-      .nested
-      .map(exp => NotesRootDir.make(outputDir, exp.activeNotes))
-      .value
-      .use(IO.fromEither)
-
-trait MigrateFileOps:
-  private val out = Console[IO]
-
-  final def readNotesFile(exportedNotesJson: String): Resource[IO, Either[Error, SimplenoteExport]] =
-    Resource
-      .fromAutoCloseable(IO.blocking(Source.fromFile(exportedNotesJson)))
-      .map(_.getLines().mkString)
-      .map(decode[SimplenoteExport])
-      .nested
-      .map(_.onlyMarkdownNotes)
-      .value
-
-  final def clearDir(path: String): IO[Unit] =
-    IO.blocking(os.remove.all(os.Path(path))) *> out.println(s"✅ Cleared dir: $path")
-
-  final def createDir(path: String): IO[Unit] =
-    IO.blocking(os.makeDir.all(os.Path(path))) *> out.println(s"✅ Created dir: $path")
-
-  final def createFile(path: String, content: String): IO[Summary] =
-    (IO.blocking(os.write(os.Path(path), content)) *> out.println(s"✅ Created note: $path"))
-      .attempt
-      .map(Result.make(path, _).summarize)
-
-  final def saveFilesInDir(rootDir: NotesRootDir, dir: NotesDir): IO[Summary] =
-    createDir(dir.path(rootDir)) *> dir.files.parFoldMapA { file =>
-      createFile(file.path(rootDir, dir), file.content)
-    }
-
-///
-
 private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps:
-  import fs2.Stream
-  import fs2.io.file.Files
-  import fs2.io.file.Path
-  import fs2.text
-  import fs2.data.json.jsonpath.literals.*
-  import fs2.data.json.literals.*
-  import fs2.data.json.jsonpath.filter
-  import fs2.data.json
-  import fs2.data.json.circe.*
-
   private val out = Console[IO]
 
   override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
     val indent = " " * 2
     val showOutputDir = out.println(s"🗂️ $outputDir")
-    val showFile = (file: NoteFile2) => out.println(show"$indent$file").as(Summary.success)
+    val showFile = (file: NoteFile) => out.println(show"$indent$file").as(Summary.success)
     val showFiles = processNotes(exportedNotesJson, outputDir)(showFile)
     showOutputDir *> showFiles
 
@@ -92,7 +43,7 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
     clearOutputDir *> createOutputDir *> writeNotes
 
   private def processNotes(exportedNotesJson: String, outputDir: String)(
-    f: NoteFile2 => IO[Summary]
+    f: NoteFile => IO[Summary]
   ): IO[Unit] =
     streamNoteFiles(exportedNotesJson, outputDir)
       .parEvalMapUnorderedUnbounded(f)
@@ -101,24 +52,17 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
       .compile
       .drain
 
-trait MigrateFileStreamOps:
-  import fs2.Stream
-  import fs2.io.file.Files
-  import fs2.io.file.Path
-  import fs2.data.json.jsonpath.literals.*
-  import fs2.data.json.literals.*
-  import fs2.data.json.jsonpath.filter
-  import fs2.data.json
-  import fs2.data.json.circe.*
+///
 
+trait MigrateFileStreamOps:
   private val files = Files[IO]
   private val out = Console[IO]
 
-  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): Stream[IO, NoteFile2] =
+  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): Stream[IO, NoteFile] =
     files
       .readUtf8(Path(exportedNotesJson))
       .through(streamSimplenoteNotes)
-      .map(NoteFile2.make(outputDir, _))
+      .map(NoteFile.make(outputDir, _))
 
   final def streamSimplenoteNotes(stream: Stream[IO, String]): Stream[IO, SimplenoteNote] =
     // We don't want the `trashedNotes`, only the active ones
@@ -140,7 +84,7 @@ trait MigrateFileStreamOps:
     val dir = Path(path)
     files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"➕ Created dir: $path"))
 
-  final def saveFile(file: NoteFile2): IO[Summary] =
+  final def saveFile(file: NoteFile): IO[Summary] =
     val createFileDir = createDir(file.dirPath)
 
     // For some reason, `.through(files.writeUtf8(...))` short-circuits the Stream when it succeeds.
