@@ -24,7 +24,7 @@ trait MigrateNotesService:
 object MigrateNotesService:
   def apply(): MigrateNotesService = StreamMigrateNotesService()
 
-///
+end MigrateNotesService
 
 private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps:
   private val out = Console[IO]
@@ -52,7 +52,7 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
       .compile
       .drain
 
-///
+end StreamMigrateNotesService
 
 trait MigrateFileStreamOps:
   private val files = Files[IO]
@@ -102,7 +102,7 @@ trait MigrateFileStreamOps:
 
     (createFileDir *> writeFileContent).attempt.map(Result.make(file.path, _).summarize)
 
-///
+end MigrateFileStreamOps
 
 enum Result:
   case Done
@@ -123,7 +123,7 @@ object Result:
     case Fail(path, error) => s"$path: ${error.getMessage()}"
   }
 
-///
+end Result
 
 case class Summary(total: Int, successes: Int, errors: List[Result.Fail]):
   val errorResults: List[Result] = errors
@@ -151,3 +151,5 @@ object Summary:
        | 😢 Failures: ${err.count}${err.msg}
     """.stripMargin
   }
+
+end Summary

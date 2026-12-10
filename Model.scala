@@ -11,8 +11,6 @@ case class SimplenoteNote(
   tags: Option[List[String]]
 ) derives Decoder
 
-///
-
 case class NoteFile(path: String, relativePath: String, dirPath: String, content: String)
 
 object NoteFile:
@@ -26,7 +24,7 @@ object NoteFile:
     val dirPath = s"$rootDir/$dir"
     NoteFile(path, relativePath, dirPath, note.content)
 
-///
+end NoteFile
 
 trait NoteFileOps:
   def dirName(note: SimplenoteNote): String =
@@ -38,3 +36,5 @@ trait NoteFileOps:
     // Notes always start with "# Bla Bla Bla \n...".
     // This makes the filename match Simplenote's note name.
     s"${note.content.slice(1, note.content.indexOf("\n")).trim.replaceAll("[\\\\/:]", "-")}.md"
+
+end NoteFileOps

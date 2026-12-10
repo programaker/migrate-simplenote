@@ -29,13 +29,14 @@ object MigrateSimplenoteApp
       res.handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
 
-///
+end MigrateSimplenoteApp
 
 case class MigrateNotesCommand(
   exportedNotesJson: String,
   outputDir: String,
   dryRun: Boolean
 )
+
 object MigrateNotesCommand:
   val opts: Opts[MigrateNotesCommand] =
     (
@@ -43,3 +44,5 @@ object MigrateNotesCommand:
       Opts.option[String]("output-dir", help = "Directory where the MD files will be created"),
       Opts.flag("dry-run", help = "Show what would be done without actually doing it").orFalse
     ).mapN(MigrateNotesCommand.apply)
+
+end MigrateNotesCommand
