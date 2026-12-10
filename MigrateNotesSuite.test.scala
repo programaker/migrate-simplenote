@@ -152,49 +152,24 @@ class MigrateNotesSuite extends CatsEffectSuite:
     assertEquals(actualFileName, expectedFileName)
   }
 
-  test("Stream Simplenote notes from exported JSON file") {
+  test("Stream note files from exported JSON file") {
     val actual = migrateFileStreamOps
-      .streamNotesFile("./notes.test.json")
+      .streamNoteFiles(exportedNotesJson = "./notes.test.json", outputDir = "./output")
       .compile
       .toList
 
     val expected = List(
-      SimplenoteNote(
-        id = "123e4567-e89b-12d3-a456-426614174000",
-        content = "# Note 1 content \n\n blah blah blah",
-        markdown = Some(true),
-        tags = Some(List("tag1", "tag2"))
+      NoteFile2(
+        path = "./output/tag1/Note 1 content.md",
+        relativePath = "tag1/Note 1 content.md",
+        content = "# Note 1 content \n\n blah blah blah"
       ),
-      SimplenoteNote(
-        id = "123e4567-e89b-12d3-a456-426614174001",
-        content = "# Note 2 content \n\n blah blah blah",
-        markdown = Some(true),
-        tags = None
+      NoteFile2(
+        path = "./output/_untagged/Note 2 content.md",
+        relativePath = "_untagged/Note 2 content.md",
+        content = "# Note 2 content \n\n blah blah blah"
       )
     )
 
     actual.assertEquals(expected)
-  }
-
-  test("frunfles") {
-    import fs2.io.file.Files
-    import fs2.io.file.Path
-    import fs2.data.json.jsonpath.literals.*
-    import fs2.data.json.literals.*
-    import fs2.data.json.jsonpath.filter
-    import fs2.data.json
-    import fs2.data.json.circe.*
-
-    val jpath = jsonpath"$$.activeNotes[*]"
-
-    val actual = Files[IO]
-      .readUtf8(Path("./notes.test.json"))
-      // .readUtf8(Path("/Users/marcelo.gomes/Downloads/simplenote.json"))
-      .through(json.tokens)
-      .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
-      .evalTap(note => IO.println((note.id, note.markdown, note.tags, note.fileName)))
-      .compile
-      .drain
-
-    assertIO(actual, ())
   }

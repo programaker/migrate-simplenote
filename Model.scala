@@ -67,3 +67,25 @@ object NoteFile:
 
   def make(note: SimplenoteNote): NoteFile =
     NoteFile(name = note.fileName, content = note.content)
+
+///
+
+case class NoteFile2(path: String, relativePath: String, content: String)
+
+object NoteFile2:
+  given Show[NoteFile2] = Show.show(f => "📄" + f.relativePath)
+
+  def make(rootDir: String, note: SimplenoteNote): NoteFile2 =
+    val relativePath = s"${dirName(note)}/${fileName(note)}"
+    val path = s"$rootDir/$relativePath"
+    NoteFile2(path, relativePath, note.content)
+
+  private def dirName(note: SimplenoteNote): String =
+    note.tags match
+      case None | Some(Nil) => "_untagged"
+      case Some(tagsList)   => tagsList.head
+
+  private def fileName(note: SimplenoteNote): String =
+    // Notes always start with "# Bla Bla Bla \n...".
+    // This makes the filename match Simplenote's note name.
+    s"${note.content.slice(1, note.content.indexOf("\n")).trim.replaceAll("[\\\\/:]", "-")}.md"

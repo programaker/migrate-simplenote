@@ -13,7 +13,7 @@ trait MigrateNotesService:
   def preview(exportedNotesJson: String, outputDir: String): IO[Unit]
 
 object MigrateNotesService:
-  def apply(): MigrateNotesService = SimpleMigrateNotesService()
+  def apply(): MigrateNotesService = StreamMigrateNotesService()
 
 ///
 
@@ -74,13 +74,21 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
   import fs2.data.json
   import fs2.data.json.circe.*
 
-  val jpath = jsonpath"$$.activeNotes[*]"
+  private val out = Console[IO]
 
   override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
-    streamNotesFile(exportedNotesJson)
-    ???
+    val indent = " " * 2
+    val showOutputDir = out.println(s"🗂️ $outputDir")
+
+    val showFiles = streamNoteFiles(exportedNotesJson, outputDir)
+      .parEvalMapUnorderedUnbounded(f => out.println(show"$indent$f"))
+      .compile
+      .drain
+
+    showOutputDir *> showFiles
 
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
+    streamNoteFiles(exportedNotesJson, outputDir)
     ???
 
 trait MigrateFileStreamOps:
@@ -92,9 +100,10 @@ trait MigrateFileStreamOps:
   import fs2.data.json
   import fs2.data.json.circe.*
 
-  private val jpath = jsonpath"$$.activeNotes[*]"
+  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): fs2.Stream[IO, NoteFile2] =
+    // We don't want the `trashedNotes`, only the active ones
+    val jpath = jsonpath"$$.activeNotes[*]"
 
-  final def streamNotesFile(exportedNotesJson: String): fs2.Stream[IO, SimplenoteNote] =
     Files[IO]
       .readUtf8(Path(exportedNotesJson))
       .through(json.tokens)
@@ -104,6 +113,7 @@ trait MigrateFileStreamOps:
       // But it shouldn't be necessary.
       .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
       .filter(_.markdown.getOrElse(false))
+      .map(NoteFile2.make(outputDir, _))
 
 ///
 
