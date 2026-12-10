@@ -85,6 +85,8 @@ trait MigrateFileStreamOps:
     files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"➕ Created dir: $path"))
 
   final def saveFile(file: NoteFile): IO[Summary] =
+    // `files.writeUtf8(...)` doesn't create the dirs if they don't exist, only the file,
+    // so we have to create them first.
     val createFileDir = createDir(file.dirPath)
 
     // For some reason, `.through(files.writeUtf8(...))` short-circuits the Stream when it succeeds.
