@@ -143,6 +143,11 @@ trait MigrateFileStreamOps:
   final def saveFile(file: NoteFile2): IO[Summary] =
     val createFileDir = createDir(file.dirPath)
 
+    // For some reason, `.through(files.writeUtf8(...))` short-circuits the Stream when it succeeds.
+    // Maybe because `files.writeUtf8(...)` returns a Stream of Nothing?
+    // Dunno, but this causes the final summary to be empty, even though all files are created correctly.
+    // When there's an error, on the other hand, it chains operations as expected.
+    // To solve this weirdness, we need to compile.drain the Stream and summarize the IO
     val writeFileContent = Stream
       .emit(file.content)
       .through(files.writeUtf8(Path(file.path)))
