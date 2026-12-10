@@ -7,6 +7,7 @@ import cats.syntax.all.*
 import algebra.Monoid
 import cats.Show
 import cats.effect.std.Console
+import fs2.io.file.Flags
 
 trait MigrateNotesService:
   def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
@@ -83,15 +84,25 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
     val showFiles = streamNoteFiles(exportedNotesJson, outputDir)
       .parEvalMapUnorderedUnbounded(f => out.println(show"$indent$f"))
       .compile
-      .drain
+      .count
 
-    showOutputDir *> showFiles
+    showOutputDir *> showFiles.flatMap(count => out.println(s"🎉 Would have migrated $count notes."))
 
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
-    streamNoteFiles(exportedNotesJson, outputDir)
-    ???
+    val clearOutputDir = clearDir(outputDir)
+
+    val writeNotes = streamNoteFiles(exportedNotesJson, outputDir)
+      .map(saveFile)
+      .parJoinUnbounded
+      .foldMonoid
+      .evalMap(sum => out.println(show"🎉 $sum"))
+      .compile
+      .drain
+
+    clearOutputDir *> writeNotes
 
 trait MigrateFileStreamOps:
+  import fs2.Stream as FStream
   import fs2.io.file.Files
   import fs2.io.file.Path
   import fs2.data.json.jsonpath.literals.*
@@ -100,11 +111,14 @@ trait MigrateFileStreamOps:
   import fs2.data.json
   import fs2.data.json.circe.*
 
-  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): fs2.Stream[IO, NoteFile2] =
+  private val files = Files[IO]
+  private val out = Console[IO]
+
+  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): FStream[IO, NoteFile2] =
     // We don't want the `trashedNotes`, only the active ones
     val jpath = jsonpath"$$.activeNotes[*]"
 
-    Files[IO]
+    files
       .readUtf8(Path(exportedNotesJson))
       .through(json.tokens)
       //
@@ -112,8 +126,22 @@ trait MigrateFileStreamOps:
       // `DecodingFailure at : Got value '"tag2"' with wrong type, expecting object`.
       // But it shouldn't be necessary.
       .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
-      .filter(_.markdown.getOrElse(false))
       .map(NoteFile2.make(outputDir, _))
+
+  final def clearDir(path: String) =
+    val dir = Path(path)
+    files.exists(dir).ifM(files.deleteRecursively(dir), IO.unit) *> out.println(s"✅ Cleared dir: $path")
+
+  final def createDir(path: String): IO[Unit] =
+    val dir = Path(path)
+    files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"✅ Created dir: $path"))
+
+  final def saveFile(file: NoteFile2): FStream[IO, Summary] =
+    FStream
+      .emit(file.content)
+      .through(files.writeUtf8(Path(file.path)))
+      .attempt
+      .map(Result.make(file.path, _).summarize)
 
 ///
 
@@ -126,19 +154,20 @@ enum Result:
     case fail @ Result.Fail(_, _) => Summary(total = 1, successes = 0, errors = List(fail))
 
 object Result:
-  def make(path: String, either: Either[Throwable, Unit]): Result =
+  def make[A](path: String, either: Either[Throwable, A]): Result =
     either match
       case Left(error) => Result.Fail(path, error)
       case Right(_)    => Result.Done
 
   given Show[Result] = Show.show {
-    case Done              => "✅ Done"
-    case Fail(path, error) => s"❌ $path: ${error.getMessage()}"
+    case Done              => "Done"
+    case Fail(path, error) => s"$path: ${error.getMessage()}"
   }
 
 ///
 
-case class Summary(total: Int, successes: Int, errors: List[Result.Fail])
+case class Summary(total: Int, successes: Int, errors: List[Result.Fail]):
+  val errorResults: List[Result] = errors
 
 object Summary:
   val empty: Summary = Summary(total = 0, successes = 0, errors = Nil)
@@ -149,10 +178,15 @@ object Summary:
   )
 
   given Show[Summary] = Show.show { sum =>
-    val spaces = " " * 5
-    s"""
-       | ✔️ Notes migrated: ${sum.total} 
-       | ✔️ Successes: ${sum.successes} 
-       | ❌ Failures: ${(sum.errors: List[Result]).mkString_("", "\n$spaces", "")}
+    val spaces = " " * 2
+    val sep = s"\n$spaces"
+
+    val z = (count = 0, msg = "")
+    val err = sum.errorResults.foldLeft(z)((acc, fail) => (count = acc.count + 1, msg = show"${acc.msg}$sep$fail"))
+
+    s"""Summary:
+       | ✔️ Notes processed: ${sum.total} 
+       | ✅ Successes: ${sum.successes} 
+       | ❌ Failures: ${err.count}${err.msg}
     """.stripMargin
   }

@@ -173,3 +173,36 @@ class MigrateNotesSuite extends CatsEffectSuite:
 
     actual.assertEquals(expected)
   }
+
+  test("frunfles") {
+    import fs2.*
+
+    val s1 = Stream(1, 2, 3, 0, 4, 5, 6).covary[IO]
+    val f = (i: Int) => 10 / i
+    val expected = List(Some(10), Some(5), Some(3), None, Some(2), Some(2), Some(1))
+
+    val ff = (i: Int) => Stream.eval(IO(f(i))).attempt.map(_.toOption)
+    val a = s1.flatMap(ff).compile.toList
+    a.assertEquals(expected)
+
+    val p: Pipe[IO, Int, Option[Int]] = _.map(f).attempt.map(_.toOption)
+    val b = s1.through(p).compile.toList
+    b.assertEquals(List(None))
+
+    val c = s1.map(ff).parJoinUnbounded.compile.toList
+    c.flatTap(IO.println).assert(_.forall(expected.contains))
+
+    // val s1 = Stream(1, 2, 3).covary[IO] ++
+    //   Stream.raiseError[IO](new Exception("bad things!")) ++
+    //   Stream(5, 6, 7).covary[IO]
+    // val l1 = s1.handleErrorWith(_ => Stream(0)).compile.toList
+
+    // val s2 = Stream(1, 2, 3)
+    //   .covary[IO]
+    //   .flatMap(_ => Stream.raiseError[IO](new Exception("bad things!")).handleErrorWith(_ => Stream(0)))
+    //   .flatMap(_ => Stream(5, 6, 7).covary[IO])
+    // val l2 = s2.compile.toList
+
+    // l1.assertEquals(List(1, 2, 3, 0))
+    // l2.assertEquals(List(1, 2, 3, 0, 5, 6, 7))
+  }
