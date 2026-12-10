@@ -103,7 +103,7 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
     clearOutputDir *> createOutputDir *> writeNotes
 
 trait MigrateFileStreamOps:
-  import fs2.Stream as FStream
+  import fs2.Stream
   import fs2.io.file.Files
   import fs2.io.file.Path
   import fs2.data.json.jsonpath.literals.*
@@ -115,19 +115,23 @@ trait MigrateFileStreamOps:
   private val files = Files[IO]
   private val out = Console[IO]
 
-  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): FStream[IO, NoteFile2] =
+  final def streamNoteFiles(exportedNotesJson: String, outputDir: String): Stream[IO, NoteFile2] =
+    files
+      .readUtf8(Path(exportedNotesJson))
+      .through(streamSimplenoteNotes)
+      .map(NoteFile2.make(outputDir, _))
+
+  final def streamSimplenoteNotes(stream: Stream[IO, String]): Stream[IO, SimplenoteNote] =
     // We don't want the `trashedNotes`, only the active ones
     val jpath = jsonpath"$$.activeNotes[*]"
 
-    files
-      .readUtf8(Path(exportedNotesJson))
+    stream
       .through(json.tokens)
       //
       // `maxNest = 0` is a workaround to fix the error:
       // `DecodingFailure at : Got value '"tag2"' with wrong type, expecting object`.
       // But it shouldn't be necessary.
       .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
-      .map(NoteFile2.make(outputDir, _))
 
   final def clearDir(path: String) =
     val dir = Path(path)
@@ -137,9 +141,9 @@ trait MigrateFileStreamOps:
     val dir = Path(path)
     files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"✅ Created dir: $path"))
 
-  final def saveFile(file: NoteFile2): FStream[IO, Summary] =
-    FStream.eval(createDir(file.dirPath)) *>
-      FStream
+  final def saveFile(file: NoteFile2): Stream[IO, Summary] =
+    Stream.eval(createDir(file.dirPath)) *>
+      Stream
         .emit(file.content)
         .through(files.writeUtf8(Path(file.path)))
         .attempt
