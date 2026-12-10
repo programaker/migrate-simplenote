@@ -162,12 +162,21 @@ class MigrateNotesSuite extends CatsEffectSuite:
       NoteFile2(
         path = "./output/tag1/Note 1 content.md",
         relativePath = "tag1/Note 1 content.md",
+        dirPath = "./output/tag1",
         content = "# Note 1 content \n\n blah blah blah"
       ),
       NoteFile2(
         path = "./output/_untagged/Note 2 content.md",
         relativePath = "_untagged/Note 2 content.md",
+        dirPath = "./output/_untagged",
         content = "# Note 2 content \n\n blah blah blah"
+      ),
+      NoteFile2(
+        path = "./output/_untagged/_Welcome to Simplenote.md",
+        relativePath = "_untagged/_Welcome to Simplenote.md",
+        dirPath = "./output/_untagged",
+        content =
+          "__Welcome to Simplenote\n\nSimplenote is an easy way to take notes, create to-do lists, capture ideas, and more..."
       )
     )
 

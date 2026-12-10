@@ -90,6 +90,7 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
 
   override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
     val clearOutputDir = clearDir(outputDir)
+    val createOutputDir = createDir(outputDir)
 
     val writeNotes = streamNoteFiles(exportedNotesJson, outputDir)
       .map(saveFile)
@@ -99,7 +100,7 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
       .compile
       .drain
 
-    clearOutputDir *> writeNotes
+    clearOutputDir *> createOutputDir *> writeNotes
 
 trait MigrateFileStreamOps:
   import fs2.Stream as FStream
@@ -137,11 +138,12 @@ trait MigrateFileStreamOps:
     files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"✅ Created dir: $path"))
 
   final def saveFile(file: NoteFile2): FStream[IO, Summary] =
-    FStream
-      .emit(file.content)
-      .through(files.writeUtf8(Path(file.path)))
-      .attempt
-      .map(Result.make(file.path, _).summarize)
+    FStream.eval(createDir(file.dirPath)) *>
+      FStream
+        .emit(file.content)
+        .through(files.writeUtf8(Path(file.path)))
+        .attempt
+        .map(Result.make(file.path, _).summarize)
 
 ///
 

@@ -70,15 +70,17 @@ object NoteFile:
 
 ///
 
-case class NoteFile2(path: String, relativePath: String, content: String)
+case class NoteFile2(path: String, relativePath: String, dirPath: String, content: String)
 
 object NoteFile2:
   given Show[NoteFile2] = Show.show(f => "📄" + f.relativePath)
 
   def make(rootDir: String, note: SimplenoteNote): NoteFile2 =
-    val relativePath = s"${dirName(note)}/${fileName(note)}"
+    val dir = dirName(note)
+    val relativePath = s"$dir/${fileName(note)}"
     val path = s"$rootDir/$relativePath"
-    NoteFile2(path, relativePath, note.content)
+    val dirPath = s"$rootDir/$dir"
+    NoteFile2(path, relativePath, dirPath, note.content)
 
   private def dirName(note: SimplenoteNote): String =
     note.tags match
