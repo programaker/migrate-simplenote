@@ -18,15 +18,11 @@ object MigrateSimplenoteApp
       val service = MigrateNotesService()
 
       val res = if dryRun then //
-        service
-          .preview(exportedNotesJson, outputDir)
-          .as(ExitCode.Success)
+        service.preview(exportedNotesJson, outputDir)
       else //
-        service
-          .migrateNotes(exportedNotesJson, outputDir)
-          .as(ExitCode.Success)
+        service.migrateNotes(exportedNotesJson, outputDir)
 
-      res.handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
+      res.as(ExitCode.Success).handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
 
 end MigrateSimplenoteApp
