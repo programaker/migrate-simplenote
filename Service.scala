@@ -1,21 +1,15 @@
-import cats.effect.IO
-import cats.effect.kernel.Resource
-import scala.io.Source
-import io.circe.parser.decode
-import io.circe.Error
-import cats.syntax.all.*
 import algebra.Monoid
 import cats.Show
+import cats.effect.IO
 import cats.effect.std.Console
-import fs2.io.file.Flags
+import cats.syntax.all.*
 import fs2.Stream
-import fs2.io.file.Files
-import fs2.io.file.Path
-import fs2.data.json.jsonpath.literals.*
-import fs2.data.json.literals.*
-import fs2.data.json.jsonpath.filter
 import fs2.data.json
 import fs2.data.json.circe.*
+import fs2.data.json.jsonpath.filter
+import fs2.data.json.jsonpath.literals.*
+import fs2.io.file.Files
+import fs2.io.file.Path
 
 trait MigrateNotesService {
   def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]

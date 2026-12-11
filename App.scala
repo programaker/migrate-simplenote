@@ -1,9 +1,9 @@
-import com.monovore.decline.effect.CommandIOApp
 import cats.effect.ExitCode
 import cats.effect.IO
-import com.monovore.decline.Opts
-import cats.syntax.all.*
 import cats.effect.std.Console
+import cats.syntax.all.*
+import com.monovore.decline.Opts
+import com.monovore.decline.effect.CommandIOApp
 
 // This works:
 // scala run . -- "--exported-notes-json=$HOME/Downloads/simplenote.json" "--output-dir=$HOME/Downloads/Notes" "--dry-run"

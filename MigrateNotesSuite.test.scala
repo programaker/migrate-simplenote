@@ -1,7 +1,5 @@
 import munit.CatsEffectSuite
 import cats.effect.IO
-import cats.syntax.all.*
-import java.util.UUID
 
 class MigrateNotesSuite extends CatsEffectSuite with MigrateFileStreamOps with NoteFileOps {
   test("Generate correct directory name for notes with tags") {

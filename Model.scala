@@ -1,8 +1,5 @@
-import io.circe.Decoder
-
-import java.util.UUID
 import cats.Show
-import cats.syntax.all.*
+import io.circe.Decoder
 
 case class SimplenoteNote(
   id: String,
