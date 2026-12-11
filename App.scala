@@ -11,7 +11,7 @@ object MigrateSimplenoteApp
     extends CommandIOApp(
       name = "migrate-simplenote",
       header = "Migrate Simplenote notes to local MD files from their JSON export",
-      version = "1.0.0"
+      version = "1.1.0"
     ):
   override def main: Opts[IO[ExitCode]] =
     MigrateNotesCommand.opts.map { case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
