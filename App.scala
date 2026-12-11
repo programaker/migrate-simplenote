@@ -12,33 +12,31 @@ object MigrateSimplenoteApp
       name = "migrate-simplenote",
       header = "Migrate Simplenote notes to local MD files from their JSON export",
       version = "1.1.0"
-    ):
+    ) {
   override def main: Opts[IO[ExitCode]] =
     MigrateNotesCommand.opts.map { case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
       val service = MigrateNotesService()
 
-      val res = if dryRun then //
-        service.preview(exportedNotesJson, outputDir)
-      else //
-        service.migrateNotes(exportedNotesJson, outputDir)
+      val res =
+        if (dryRun)
+          service.preview(exportedNotesJson, outputDir)
+        else
+          service.migrateNotes(exportedNotesJson, outputDir)
 
       res.as(ExitCode.Success).handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
-
-end MigrateSimplenoteApp
+}
 
 case class MigrateNotesCommand(
   exportedNotesJson: String,
   outputDir: String,
   dryRun: Boolean
 )
-
-object MigrateNotesCommand:
+object MigrateNotesCommand {
   val opts: Opts[MigrateNotesCommand] =
     (
       Opts.option[String]("exported-notes-json", help = "Path to the exported Simplenote JSON file"),
       Opts.option[String]("output-dir", help = "Directory where the MD files will be created"),
       Opts.flag("dry-run", help = "Show what would be done without actually doing it").orFalse
     ).mapN(MigrateNotesCommand.apply)
-
-end MigrateNotesCommand
+}

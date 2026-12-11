@@ -1,5 +1,6 @@
 // Main
 //> using scala 3.10.1
+//> using options -no-indent -rewrite
 //> using javaOpt --sun-misc-unsafe-memory-access=allow
 
 //> using dep co.fs2::fs2-core:3.16.0

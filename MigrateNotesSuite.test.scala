@@ -3,7 +3,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import java.util.UUID
 
-class MigrateNotesSuite extends CatsEffectSuite with MigrateFileStreamOps with NoteFileOps:
+class MigrateNotesSuite extends CatsEffectSuite with MigrateFileStreamOps with NoteFileOps {
   test("Generate correct directory name for notes with tags") {
     val noteWithSingleTag = SimplenoteNote(
       id = s"UUID.randomUUID()",
@@ -107,3 +107,4 @@ class MigrateNotesSuite extends CatsEffectSuite with MigrateFileStreamOps with N
 
     actual.assertEquals(expected)
   }
+}

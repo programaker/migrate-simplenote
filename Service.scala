@@ -17,30 +17,31 @@ import fs2.data.json.jsonpath.filter
 import fs2.data.json
 import fs2.data.json.circe.*
 
-trait MigrateNotesService:
+trait MigrateNotesService {
   def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
   def preview(exportedNotesJson: String, outputDir: String): IO[Unit]
-
-object MigrateNotesService:
+}
+object MigrateNotesService {
   def apply(): MigrateNotesService = StreamMigrateNotesService()
+}
 
-end MigrateNotesService
-
-private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps:
+private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps {
   private val out = Console[IO]
 
-  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] =
+  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] = {
     val indent = " " * 2
     val showOutputDir = out.println(s"🗂️ $outputDir")
     val showFile = (file: NoteFile) => out.println(show"$indent$file").as(Summary.success)
     val showFiles = processNotes(exportedNotesJson, outputDir)(showFile)
     showOutputDir *> showFiles
+  }
 
-  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] =
+  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] = {
     val clearOutputDir = clearDir(outputDir)
     val createOutputDir = createDir(outputDir)
     val writeNotes = processNotes(exportedNotesJson, outputDir)(saveFile)
     clearOutputDir *> createOutputDir *> writeNotes
+  }
 
   private def processNotes(exportedNotesJson: String, outputDir: String)(
     f: NoteFile => IO[Summary]
@@ -51,10 +52,9 @@ private class StreamMigrateNotesService extends MigrateNotesService with Migrate
       .evalMap(out.println)
       .compile
       .drain
+}
 
-end StreamMigrateNotesService
-
-trait MigrateFileStreamOps:
+trait MigrateFileStreamOps {
   private val files = Files[IO]
   private val out = Console[IO]
 
@@ -64,7 +64,7 @@ trait MigrateFileStreamOps:
       .through(streamSimplenoteNotes)
       .map(NoteFile.make(outputDir, _))
 
-  final def streamSimplenoteNotes(stream: Stream[IO, String]): Stream[IO, SimplenoteNote] =
+  final def streamSimplenoteNotes(stream: Stream[IO, String]): Stream[IO, SimplenoteNote] = {
     // We don't want the `trashedNotes`, only the active ones
     val jpath = jsonpath"$$.activeNotes[*]"
 
@@ -75,16 +75,19 @@ trait MigrateFileStreamOps:
       // `DecodingFailure at : Got value '"tag2"' with wrong type, expecting object`.
       // But it shouldn't be necessary.
       .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
+  }
 
-  final def clearDir(path: String) =
+  final def clearDir(path: String) = {
     val dir = Path(path)
     files.exists(dir).ifM(files.deleteRecursively(dir), IO.unit) *> out.println(s"➖ Cleared dir: $path")
+  }
 
-  final def createDir(path: String): IO[Unit] =
+  final def createDir(path: String): IO[Unit] = {
     val dir = Path(path)
     files.exists(dir).ifM(IO.unit, files.createDirectories(dir) *> out.println(s"➕ Created dir: $path"))
+  }
 
-  final def saveFile(file: NoteFile): IO[Summary] =
+  final def saveFile(file: NoteFile): IO[Summary] = {
     // `files.writeUtf8(...)` doesn't create the dirs if they don't exist, only the file,
     // so we have to create them first.
     val createFileDir = createDir(file.dirPath)
@@ -101,34 +104,35 @@ trait MigrateFileStreamOps:
       .drain
 
     (createFileDir *> writeFileContent).attempt.map(Result.make(file.path, _).summarize)
+  }
+}
 
-end MigrateFileStreamOps
-
-enum Result:
+enum Result {
   case Done
   case Fail(path: String, error: Throwable)
 
-  def summarize: Summary = this match
+  def summarize: Summary = this match {
     case Result.Done              => Summary.success
     case fail @ Result.Fail(_, _) => Summary.error(fail)
-
-object Result:
+  }
+}
+object Result {
   def make[A](path: String, either: Either[Throwable, A]): Result =
-    either match
+    either match {
       case Left(error) => Result.Fail(path, error)
       case Right(_)    => Result.Done
+    }
 
   given Show[Result] = Show.show {
     case Done              => "Done"
     case Fail(path, error) => s"$path: ${error.getMessage()}"
   }
+}
 
-end Result
-
-case class Summary(total: Int, successes: Int, errors: List[Result.Fail]):
+case class Summary(total: Int, successes: Int, errors: List[Result.Fail]) {
   val errorResults: List[Result] = errors
-
-object Summary:
+}
+object Summary {
   val empty: Summary = Summary(total = 0, successes = 0, errors = Nil)
   val success: Summary = Summary(total = 1, successes = 1, errors = Nil)
   def error(fail: Result.Fail): Summary = Summary(total = 1, successes = 0, errors = List(fail))
@@ -151,5 +155,4 @@ object Summary:
        | 😢 Failures: ${err.count}${err.msg}
     """.stripMargin
   }
-
-end Summary
+}
