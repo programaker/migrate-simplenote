@@ -96,7 +96,7 @@ trait MigrateFileStreamOps {
     // Maybe because `files.writeUtf8(...)` returns a Stream of Nothing?
     // Dunno, but this causes the final summary to be empty, even though all files are created correctly.
     // When there's an error, on the other hand, it chains operations as expected.
-    // To solve this weirdness, we need to compile.drain the Stream and summarize the IO
+    // To solve this, we need to compile.drain the Stream and summarize the IO
     val writeFileContent = Stream
       .emit(file.content)
       .through(files.writeUtf8(Path(file.path)))

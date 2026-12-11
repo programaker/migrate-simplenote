@@ -26,13 +26,13 @@ object NoteFile {
 }
 
 trait NoteFileOps {
-  def dirName(note: SimplenoteNote): String =
+  final def dirName(note: SimplenoteNote): String =
     note.tags match {
       case None | Some(Nil) => "_untagged"
       case Some(tagsList)   => tagsList.head
     }
 
-  def fileName(note: SimplenoteNote): String =
+  final def fileName(note: SimplenoteNote): String =
     // Notes always start with "# Bla Bla Bla \n...".
     // This makes the filename match Simplenote's note name.
     s"${note.content.slice(1, note.content.indexOf("\n")).trim.replaceAll("[\\\\/:]", "-")}.md"
