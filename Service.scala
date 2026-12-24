@@ -64,11 +64,7 @@ trait MigrateFileStreamOps {
 
     stream
       .through(json.tokens)
-      //
-      // `maxNest = 0` is a workaround to fix the error while reading the test json:
-      // `DecodingFailure at : Got value '"tag2"' with wrong type, expecting object`.
-      // But it shouldn't be necessary.
-      .through(filter.deserialize[SimplenoteNote](jpath, maxNest = 0))
+      .through(filter.deserialize[SimplenoteNote](jpath))
   }
 
   final def clearDir(path: String) = {

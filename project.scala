@@ -9,10 +9,9 @@
 //> using dep com.monovore::decline:2.6.2
 //> using dep io.circe::circe-core:0.14.17
 //> using dep io.circe::circe-parser:0.14.17
-//> using dep org.gnieh::fs2-data-json-circe:1.15.0
+//> using dep org.gnieh::fs2-data-json-circe:1.15.1
 //> using dep org.typelevel::cats-core:2.13.0
 //> using dep org.typelevel::cats-effect:3.7.1
 
 // Test
 //> using test.dep org.typelevel::munit-cats-effect::2.2.1
-
