@@ -12,40 +12,45 @@ import fs2.io.file.Files
 import fs2.io.file.Path
 
 trait MigrateNotesService {
-  def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit]
-  def preview(exportedNotesJson: String, outputDir: String): IO[Unit]
+  def migrateNotes(exportedNotesJson: String, outputDir: String, dryRun: Boolean): IO[Unit]
 }
 object MigrateNotesService {
   def apply(): MigrateNotesService = StreamMigrateNotesService()
-}
 
-private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps {
-  private val out = Console[IO]
+  private class StreamMigrateNotesService extends MigrateNotesService with MigrateFileStreamOps {
+    private val out = Console[IO]
 
-  override def preview(exportedNotesJson: String, outputDir: String): IO[Unit] = {
-    val indent = " " * 2
-    val showOutputDir = out.println(s"🗂️ $outputDir")
-    val showFile = (file: NoteFile) => out.println(show"$indent$file").as(Summary.success)
-    val showFiles = processNotes(exportedNotesJson, outputDir)(showFile)
-    showOutputDir *> showFiles
+    override def migrateNotes(exportedNotesJson: String, outputDir: String, dryRun: Boolean): IO[Unit] =
+      if (dryRun)
+        preview(exportedNotesJson, outputDir)
+      else
+        migrate(exportedNotesJson, outputDir)
+
+    private def preview(exportedNotesJson: String, outputDir: String): IO[Unit] = {
+      val indent = " " * 2
+      val showOutputDir = out.println(s"🗂️ $outputDir")
+      val showFile = (file: NoteFile) => out.println(show"$indent$file").as(Summary.success)
+      val showFiles = processNotes(exportedNotesJson, outputDir)(showFile)
+      showOutputDir *> showFiles
+    }
+
+    private def migrate(exportedNotesJson: String, outputDir: String): IO[Unit] = {
+      val clearOutputDir = clearDir(outputDir)
+      val createOutputDir = createDir(outputDir)
+      val writeNotes = processNotes(exportedNotesJson, outputDir)(saveFile)
+      clearOutputDir *> createOutputDir *> writeNotes
+    }
+
+    private def processNotes(exportedNotesJson: String, outputDir: String)(
+      f: NoteFile => IO[Summary]
+    ): IO[Unit] =
+      streamNoteFiles(exportedNotesJson, outputDir)
+        .parEvalMapUnorderedUnbounded(f)
+        .foldMonoid
+        .evalMap(out.println)
+        .compile
+        .drain
   }
-
-  override def migrateNotes(exportedNotesJson: String, outputDir: String): IO[Unit] = {
-    val clearOutputDir = clearDir(outputDir)
-    val createOutputDir = createDir(outputDir)
-    val writeNotes = processNotes(exportedNotesJson, outputDir)(saveFile)
-    clearOutputDir *> createOutputDir *> writeNotes
-  }
-
-  private def processNotes(exportedNotesJson: String, outputDir: String)(
-    f: NoteFile => IO[Summary]
-  ): IO[Unit] =
-    streamNoteFiles(exportedNotesJson, outputDir)
-      .parEvalMapUnorderedUnbounded(f)
-      .foldMonoid
-      .evalMap(out.println)
-      .compile
-      .drain
 }
 
 trait MigrateFileStreamOps {

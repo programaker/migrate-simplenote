@@ -11,19 +11,15 @@ object MigrateSimplenoteApp
     extends CommandIOApp(
       name = "migrate-simplenote",
       header = "Migrate Simplenote notes to local MD files from their JSON export",
-      version = "1.1.1"
+      version = "1.1.2"
     ) {
+
   override def main: Opts[IO[ExitCode]] =
     MigrateNotesCommand.opts.map { case MigrateNotesCommand(exportedNotesJson, outputDir, dryRun) =>
-      val service = MigrateNotesService()
-
-      val res =
-        if (dryRun)
-          service.preview(exportedNotesJson, outputDir)
-        else
-          service.migrateNotes(exportedNotesJson, outputDir)
-
-      res.as(ExitCode.Success).handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
+      MigrateNotesService()
+        .migrateNotes(exportedNotesJson, outputDir, dryRun)
+        .as(ExitCode.Success)
+        .handleErrorWith(e => Console[IO].errorln(s"❌ ${e.getMessage}").as(ExitCode.Error))
     }
 }
 

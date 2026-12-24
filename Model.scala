@@ -14,10 +14,12 @@ object NoteFile {
 
   def make(rootDir: String, note: SimplenoteNote): NoteFile = {
     val ops = new NoteFileOps {}
+
     val dir = ops.dirName(note)
     val relativePath = s"$dir/${ops.fileName(note)}"
     val path = s"$rootDir/$relativePath"
     val dirPath = s"$rootDir/$dir"
+
     NoteFile(path, relativePath, dirPath, note.content)
   }
 }
